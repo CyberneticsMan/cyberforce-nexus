@@ -1,0 +1,30 @@
+# Common GO files
+*.exe
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+build/
+
+# Vendor directory
+vendor/
+
+# IDE files
+.idea/
+.vscode/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Environment variables
+.env
+
+# Database files
+*.db
+*.sqlite

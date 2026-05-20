@@ -28,7 +28,12 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 		// read message
 		messageType, message, err := conn.ReadMessage()
 		if err != nil {
-			fmt.Println("Read error:", err)
+			// if the client closed the connection cleanly, report and stop
+			if websocket.IsCloseError(err, websocket.CloseNormalClosure) {
+				fmt.Println("Client closed connection")
+			} else {
+				fmt.Println("Read error:", err)
+			}
 			break
 		}
 
@@ -44,9 +49,9 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 }
 
 func StartServer(addr, path string) error {
-	http.HandleFunc("/ws", wsHandler)
+	// use the provided path and address
+	http.HandleFunc(path, wsHandler)
 
-	fmt.Println("Server running on :8080")
-	http.ListenAndServe(":8080", nil)
-	return nil
+	fmt.Printf("Server running on %s\n", addr)
+	return http.ListenAndServe(addr, nil)
 }

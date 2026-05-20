@@ -16,11 +16,27 @@ func StartClient() {
 		log.Fatal(err)
 	}
 
+	// ensure connection is closed when we're done
 	defer c.Close()
 
-	c.WriteMessage(websocket.TextMessage, []byte("hello"))
+	// send a greeting
+	if err := c.WriteMessage(websocket.TextMessage, []byte("hello")); err != nil {
+		log.Println("Write error:", err)
+		return
+	}
 
-	_, msg, _ := c.ReadMessage()
+	// read echo
+	_, msg, err := c.ReadMessage()
+	if err != nil {
+		log.Println("Read error:", err)
+		return
+	}
 
 	log.Println("Received:", string(msg))
+
+	// send a proper close control message so the server sees a normal close
+	if err := c.WriteMessage(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, "")); err != nil {
+		log.Println("Write close error:", err)
+		return
+	}
 }

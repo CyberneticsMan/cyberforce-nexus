@@ -1,6 +1,12 @@
+from logging_config import setup_logging, get_logger
+
+logger = get_logger(__name__)
+
+
 def main():
-    print("Hello from cyberforce-nexus!")
+    logger.info("Hello from Cyberforce-Nexus!")
 
 
 if __name__ == "__main__":
+    setup_logging(log_file="logs/app.log")
     main()

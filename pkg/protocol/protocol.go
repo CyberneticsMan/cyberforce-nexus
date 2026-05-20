@@ -1,5 +1,7 @@
 package protocol
 
+import "time"
+
 type MessageType string
 
 const (
@@ -27,4 +29,27 @@ type MetricsPayload struct {
 type TaskPayload struct {
 	TaskID  string `json:"task_id"`
 	Command string `json:"command"`
+}
+
+func NewMetricsMessage(agentID string, cpuUsage, ramUsage float64) Message {
+	return Message{
+		Type:      MessageMetrics,
+		AgentID:   agentID,
+		Timestamp: time.Now().Unix(),
+		Payload: MetricsPayload{
+			CPUUsage: cpuUsage,
+			RAMUsage: ramUsage,
+		},
+	}
+}
+
+func NewHeartbeatMessage(agentID, status string) Message {
+	return Message{
+		Type:      MessageHeartbeat,
+		AgentID:   agentID,
+		Timestamp: time.Now().Unix(),
+		Payload: HeartbeatPayload{
+			Status: status,
+		},
+	}
 }

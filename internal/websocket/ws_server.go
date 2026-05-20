@@ -1,10 +1,13 @@
 package websocket
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 
 	"github.com/gorilla/websocket"
+
+	"cyberforce-nexus/pkg/protocol"
 )
 
 var upgrader = websocket.Upgrader{
@@ -26,7 +29,7 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 
 	for {
 		// read message
-		messageType, message, err := conn.ReadMessage()
+		_, message, err := conn.ReadMessage()
 		if err != nil {
 			// if the client closed the connection cleanly, report and stop
 			if websocket.IsCloseError(err, websocket.CloseNormalClosure) {
@@ -37,13 +40,31 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 			break
 		}
 
-		fmt.Println("Received:", string(message))
+		var msg protocol.Message
+		if err := json.Unmarshal(message, &msg); err != nil {
+			fmt.Println("Invalid message:", err)
+			continue
+		}
 
-		// echo back
-		err = conn.WriteMessage(messageType, message)
-		if err != nil {
-			fmt.Println("Write error:", err)
-			break
+		switch msg.Type {
+		case protocol.MessageMetrics:
+			payloadBytes, err := json.Marshal(msg.Payload)
+			if err != nil {
+				fmt.Println("Metrics payload marshal error:", err)
+				continue
+			}
+
+			var payload protocol.MetricsPayload
+			if err := json.Unmarshal(payloadBytes, &payload); err != nil {
+				fmt.Println("Metrics payload decode error:", err)
+				continue
+			}
+
+			fmt.Printf("Metrics from %s at %d: cpu=%.2f%% ram=%.2f%%\n", msg.AgentID, msg.Timestamp, payload.CPUUsage, payload.RAMUsage)
+		case protocol.MessageHeartbeat:
+			fmt.Printf("Heartbeat from %s\n", msg.AgentID)
+		default:
+			fmt.Printf("Received %s from %s\n", msg.Type, msg.AgentID)
 		}
 	}
 }

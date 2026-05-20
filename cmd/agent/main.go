@@ -10,6 +10,8 @@ import (
 
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
+
+	"cyberforce-nexus/pkg/protocol"
 )
 
 func main() {
@@ -19,9 +21,14 @@ func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	go metrics.MetricsCollector(ctx)
+	metricsCh := make(chan protocol.Message, 16)
+	agentID, err := os.Hostname()
+	if err != nil || agentID == "" {
+		agentID = "agent-local"
+	}
 
-	ws.StartClient()
+	go ws.StartClient(ctx, agentID, metricsCh)
+	go metrics.MetricsCollector(ctx, agentID, metricsCh)
 
 	<-ctx.Done()
 	log.Print("Agent shutting down")

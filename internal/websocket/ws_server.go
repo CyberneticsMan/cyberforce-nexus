@@ -2,8 +2,10 @@ package websocket
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"sort"
 	"sync"
 	"time"
 
@@ -18,54 +20,225 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
-type connectedAgent struct {
-	conn *websocket.Conn
-	mu   sync.Mutex
+type agentState struct {
+	mu             sync.Mutex
+	conn           *websocket.Conn
+	connected      bool
+	connectedAt    int64
+	lastSeen       int64
+	lastHeartbeat  int64
+	metrics        *protocol.MetricsPayload
+	lastTaskResult *protocol.TaskResultPayload
+	// history buffers
+	metricsHistory []protocol.MetricsPayload
+	metricsTimes   []int64
+	taskHistory    []protocol.TaskResultPayload
 }
 
-func (a *connectedAgent) writeJSON(v any) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	return a.conn.WriteJSON(v)
+type AgentSnapshot struct {
+	AgentID        string                      `json:"agent_id"`
+	Connected      bool                        `json:"connected"`
+	ConnectedAt    int64                       `json:"connected_at"`
+	LastSeen       int64                       `json:"last_seen"`
+	LastHeartbeat  int64                       `json:"last_heartbeat"`
+	Metrics        *protocol.MetricsPayload    `json:"metrics,omitempty"`
+	LastTaskResult *protocol.TaskResultPayload `json:"last_task_result,omitempty"`
 }
 
 var (
 	agentsMu sync.RWMutex
-	agents   = make(map[string]*connectedAgent)
+	agents   = make(map[string]*agentState)
 )
 
-func registerAgent(agentID string, conn *websocket.Conn) {
-	if agentID == "" {
-		return
-	}
-
+func getOrCreateAgent(agentID string) *agentState {
 	agentsMu.Lock()
 	defer agentsMu.Unlock()
-	agents[agentID] = &connectedAgent{conn: conn}
-}
 
-func unregisterAgent(agentID string, conn *websocket.Conn) {
-	if agentID == "" {
-		return
+	state, ok := agents[agentID]
+	if !ok {
+		state = &agentState{}
+		agents[agentID] = state
 	}
 
-	agentsMu.Lock()
-	defer agentsMu.Unlock()
-	if current, ok := agents[agentID]; ok && current.conn == conn {
-		delete(agents, agentID)
-	}
+	return state
 }
 
-func getAgent(agentID string) (*connectedAgent, bool) {
+func findAgent(agentID string) (*agentState, bool) {
 	agentsMu.RLock()
 	defer agentsMu.RUnlock()
-	agent, ok := agents[agentID]
-	return agent, ok
+	state, ok := agents[agentID]
+	return state, ok
+}
+
+// GetAgentMetricsHistory returns the timestamp slice and metrics payloads for the given agent.
+func GetAgentMetricsHistory(agentID string) ([]int64, []protocol.MetricsPayload, bool) {
+	state, ok := findAgent(agentID)
+	if !ok {
+		return nil, nil, false
+	}
+	times, metrics := state.getMetricsHistory()
+	return times, metrics, true
+}
+
+// GetAgentTaskHistory returns the recent task result history for the given agent.
+func GetAgentTaskHistory(agentID string) ([]protocol.TaskResultPayload, bool) {
+	state, ok := findAgent(agentID)
+	if !ok {
+		return nil, false
+	}
+	return state.getTaskHistory(), true
+}
+
+func (a *agentState) markConnected(conn *websocket.Conn) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := time.Now().Unix()
+	if a.connectedAt == 0 {
+		a.connectedAt = now
+	}
+	a.conn = conn
+	a.connected = true
+	a.lastSeen = now
+}
+
+func (a *agentState) markDisconnected() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.conn = nil
+	a.connected = false
+	a.lastSeen = time.Now().Unix()
+}
+
+func (a *agentState) touch() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.lastSeen = time.Now().Unix()
+}
+
+func (a *agentState) setHeartbeat() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := time.Now().Unix()
+	a.lastSeen = now
+	a.lastHeartbeat = now
+}
+
+func (a *agentState) setMetrics(m protocol.MetricsPayload) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := time.Now().Unix()
+	a.lastSeen = now
+	copy := m
+	a.metrics = &copy
+	// append to history (keep last 120 samples)
+	a.metricsHistory = append(a.metricsHistory, copy)
+	a.metricsTimes = append(a.metricsTimes, now)
+	if len(a.metricsHistory) > 120 {
+		a.metricsHistory = a.metricsHistory[len(a.metricsHistory)-120:]
+		a.metricsTimes = a.metricsTimes[len(a.metricsTimes)-120:]
+	}
+}
+
+func (a *agentState) setTaskResult(r protocol.TaskResultPayload) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	now := time.Now().Unix()
+	a.lastSeen = now
+	copy := r
+	a.lastTaskResult = &copy
+	// append to task history (keep last 200 tasks)
+	a.taskHistory = append(a.taskHistory, copy)
+	if len(a.taskHistory) > 200 {
+		a.taskHistory = a.taskHistory[len(a.taskHistory)-200:]
+	}
+}
+
+func (a *agentState) getMetricsHistory() ([]int64, []protocol.MetricsPayload) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	times := make([]int64, len(a.metricsTimes))
+	copy(times, a.metricsTimes)
+	hist := make([]protocol.MetricsPayload, len(a.metricsHistory))
+	copy(hist, a.metricsHistory)
+	return times, hist
+}
+
+func (a *agentState) getTaskHistory() []protocol.TaskResultPayload {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	hist := make([]protocol.TaskResultPayload, len(a.taskHistory))
+	copy(hist, a.taskHistory)
+	return hist
+}
+
+func (a *agentState) snapshot(agentID string) AgentSnapshot {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	snap := AgentSnapshot{
+		AgentID:       agentID,
+		Connected:     a.connected,
+		ConnectedAt:   a.connectedAt,
+		LastSeen:      a.lastSeen,
+		LastHeartbeat: a.lastHeartbeat,
+	}
+	if a.metrics != nil {
+		metrics := *a.metrics
+		snap.Metrics = &metrics
+	}
+	if a.lastTaskResult != nil {
+		result := *a.lastTaskResult
+		snap.LastTaskResult = &result
+	}
+
+	return snap
+}
+
+func SnapshotAgents() []AgentSnapshot {
+	agentsMu.RLock()
+	defer agentsMu.RUnlock()
+
+	snapshots := make([]AgentSnapshot, 0, len(agents))
+	for agentID, state := range agents {
+		snapshots = append(snapshots, state.snapshot(agentID))
+	}
+
+	sort.Slice(snapshots, func(i, j int) bool {
+		return snapshots[i].AgentID < snapshots[j].AgentID
+	})
+
+	return snapshots
+}
+
+func DispatchTask(agentID, taskID, command string) (protocol.Message, error) {
+	state, ok := findAgent(agentID)
+	if !ok {
+		return protocol.Message{}, errors.New("agent not found")
+	}
+
+	if taskID == "" {
+		taskID = fmt.Sprintf("task-%d", time.Now().UnixNano())
+	}
+
+	state.mu.Lock()
+	conn := state.conn
+	connected := state.connected
+	state.mu.Unlock()
+
+	if !connected || conn == nil {
+		return protocol.Message{}, errors.New("agent not connected")
+	}
+
+	msg := protocol.NewTaskMessage(agentID, taskID, command)
+	if err := conn.WriteJSON(msg); err != nil {
+		state.markDisconnected()
+		return protocol.Message{}, err
+	}
+
+	return msg, nil
 }
 
 func wsHandler(w http.ResponseWriter, r *http.Request) {
-
-	// upgrade HTTP connection → WebSocket
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		fmt.Println("Upgrade error:", err)
@@ -76,10 +249,8 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 	var agentID string
 
 	for {
-		// read message
 		_, message, err := conn.ReadMessage()
 		if err != nil {
-			// if the client closed the connection cleanly, report and stop
 			if websocket.IsCloseError(err, websocket.CloseNormalClosure) {
 				fmt.Println("Client closed connection")
 			} else {
@@ -96,8 +267,14 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 
 		if msg.AgentID != "" {
 			agentID = msg.AgentID
-			registerAgent(agentID, conn)
+			getOrCreateAgent(agentID).markConnected(conn)
 		}
+		if agentID == "" {
+			continue
+		}
+
+		state := getOrCreateAgent(agentID)
+		state.touch()
 
 		switch msg.Type {
 		case protocol.MessageMetrics:
@@ -113,8 +290,10 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 
+			state.setMetrics(payload)
 			fmt.Printf("Metrics from %s at %d: cpu=%.2f%% ram=%.2f%%\n", msg.AgentID, msg.Timestamp, payload.CPUUsage, payload.RAMUsage)
 		case protocol.MessageHeartbeat:
+			state.setHeartbeat()
 			fmt.Printf("Heartbeat from %s\n", msg.AgentID)
 		case protocol.MessageTaskResult:
 			payloadBytes, err := json.Marshal(msg.Payload)
@@ -129,6 +308,7 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 
+			state.setTaskResult(payload)
 			fmt.Printf("Task result from %s task=%s status=%s exit=%d\n", msg.AgentID, payload.TaskID, payload.Status, payload.ExitCode)
 			if payload.Stdout != "" {
 				fmt.Printf("stdout: %s\n", payload.Stdout)
@@ -145,58 +325,16 @@ func wsHandler(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if agentID != "" {
-		unregisterAgent(agentID, conn)
+		if state, ok := findAgent(agentID); ok {
+			state.markDisconnected()
+		}
 	}
 }
 
 func StartServer(addr, path string) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc(path, wsHandler)
-	mux.HandleFunc("/tasks", taskHandler)
 
 	fmt.Printf("Server running on %s\n", addr)
 	return http.ListenAndServe(addr, mux)
-}
-
-type taskRequest struct {
-	AgentID string `json:"agent_id"`
-	TaskID  string `json:"task_id,omitempty"`
-	Command string `json:"command"`
-}
-
-func taskHandler(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	var req taskRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid json body", http.StatusBadRequest)
-		return
-	}
-	if req.AgentID == "" || req.Command == "" {
-		http.Error(w, "agent_id and command are required", http.StatusBadRequest)
-		return
-	}
-	if req.TaskID == "" {
-		req.TaskID = fmt.Sprintf("task-%d", time.Now().UnixNano())
-	}
-
-	agent, ok := getAgent(req.AgentID)
-	if !ok {
-		http.Error(w, "agent not connected", http.StatusNotFound)
-		return
-	}
-
-	msg := protocol.NewTaskMessage(req.AgentID, req.TaskID, req.Command)
-	if err := agent.writeJSON(msg); err != nil {
-		unregisterAgent(req.AgentID, agent.conn)
-		http.Error(w, "failed to dispatch task", http.StatusBadGateway)
-		return
-	}
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusAccepted)
-	_ = json.NewEncoder(w).Encode(msg)
 }

@@ -1,0 +1,102 @@
+/* Minimal Tailwind-like stylesheet for the dashboard
+   This is intentionally small — it provides a subset of utility classes
+   used by the embedded dashboard so the UI works without a CDN.
+*/
+:root{
+  --nexus-500: #06b6d4;
+  --nexus-700: #0e7490;
+  --slate-900: #0f172a;
+  --slate-950: #020617;
+  --white-5: rgba(255,255,255,0.05);
+  --cyan-400-10: rgba(34,211,238,0.1);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial;line-height:1.4;background:radial-gradient(circle at top, rgba(6,182,212,.18), transparent 30%), linear-gradient(180deg, #020617 0%, #0f172a 100%);color:#cbd5e1}
+.mx-auto{margin-left:auto;margin-right:auto}
+.max-w-7xl{max-width:1100px}
+.px-6{padding-left:1.5rem;padding-right:1.5rem}
+.py-8{padding-top:2rem;padding-bottom:2rem}
+.mt-2{margin-top:.5rem}
+.mt-3{margin-top:.75rem}
+.mt-4{margin-top:1rem}
+.mt-5{margin-top:1.25rem}
+.mt-6{margin-top:1.5rem}
+.mt-8{margin-top:2rem}
+.mt-1{margin-top:.25rem}
+.text-sm{font-size:0.875rem}
+.text-lg{font-size:1.125rem}
+.text-xl{font-size:1.25rem}
+.text-2xl{font-size:1.5rem}
+.text-3xl{font-size:1.875rem}
+.text-4xl{font-size:2.25rem}
+.font-semibold{font-weight:600}
+.font-medium{font-weight:500}
+.rounded-2xl{border-radius:1rem}
+.rounded-3xl{border-radius:1.5rem}
+.rounded-full{border-radius:9999px}
+.border{border:1px solid rgba(255,255,255,0.06)}
+.border-white\/10{border-color:rgba(255,255,255,0.1)}
+.border-dashed{border-style:dashed}
+.bg-white\/5{background:rgba(255,255,255,0.05)}
+.bg-slate-900\/70{background:rgba(15,23,42,0.7)}
+.bg-slate-950\/70{background:rgba(2,6,23,0.7)}
+.bg-cyan-400\/5{background:rgba(34,211,238,0.05)}
+.text-slate-300{color:#94a3b8}
+.text-slate-400{color:#9ca3af}
+.text-slate-100{color:#f8fafc}
+.text-cyan-200{color:#99f6e4}
+.text-emerald-200{color:#bbf7d0}
+.text-rose-200{color:#fecaca}
+.p-3{padding:0.75rem}
+.p-4{padding:1rem}
+.p-5{padding:1.25rem}
+.px-4{padding-left:1rem;padding-right:1rem}
+.py-3{padding-top:.75rem;padding-bottom:.75rem}
+.shadow-glow{box-shadow:0 0 0 1px rgba(34,211,238,.15), 0 12px 40px rgba(0,0,0,.35)}
+.backdrop-blur{backdrop-filter: blur(6px)}
+.grid{display:grid}
+.grid-cols-2{grid-template-columns:repeat(2,1fr)}
+.gap-3{gap:0.75rem}
+.gap-4{gap:1rem}
+.gap-6{gap:1.5rem}
+.flex{display:flex}
+.items-center{align-items:center}
+.items-start{align-items:flex-start}
+.justify-between{justify-content:space-between}
+.justify-end{justify-content:flex-end}
+.tracking-[0.25em]{letter-spacing:0.25em}
+.uppercase{text-transform:uppercase}
+.whitespace-pre-wrap{white-space:pre-wrap}
+.overflow-auto{overflow:auto}
+.inline-flex{display:inline-flex}
+.text-center{text-align:center}
+.w-full{width:100%}
+.h-3{height:.75rem}
+.w-3{width:.75rem}
+.h-2\.5{height:.625rem}
+.w-2\.5{width:.625rem}
+.rounded-xl{border-radius:.75rem}
+.text-xs{font-size:.75rem}
+.bg-emerald-400{background:#34d399}
+.bg-rose-400{background:#fb7185}
+.bg-slate-500{background:#64748b}
+.bg-cyan-400{background:var(--nexus-500)}
+.text-slate-950{color:#0f172a}
+.font-semibold{font-weight:600}
+.p-8{padding:2rem}
+.text-rose-300{color:#fca5a5}
+.rounded-xl{border-radius:.75rem}
+
+/* responsive helpers used in the template (small subset) */
+@media(min-width:1024px){
+  .lg\:flex-row{flex-direction:row}
+  .lg\:items-end{align-items:flex-end}
+  .lg\:px-8{padding-left:2rem;padding-right:2rem}
+}
+
+/* simple utility for monospace pre blocks */
+pre{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, monospace}
+
+/* small form styles */
+select,input,textarea{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:.6rem;border-radius:.75rem;color:inherit}

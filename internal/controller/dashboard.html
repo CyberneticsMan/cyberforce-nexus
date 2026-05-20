@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CyberForce Nexus</title>
+  <link rel="stylesheet" href="/static/tailwind.css">
+  <style>
+    body {
+      background:
+        radial-gradient(circle at top, rgba(6,182,212,.18), transparent 30%),
+        linear-gradient(180deg, #020617 0%, #0f172a 100%);
+    }
+  </style>
+</head>
+<body class="min-h-screen text-slate-100">
+  <div class="mx-auto max-w-7xl px-6 py-8 lg:px-8">
+    <div class="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+      <div>
+        <p class="text-sm uppercase tracking-[0.25em] text-cyan-300/80">CyberForce Nexus</p>
+        <h1 class="mt-2 text-4xl font-semibold tracking-tight">Operations Dashboard</h1>
+        <p class="mt-3 max-w-2xl text-slate-300">Live agent telemetry, heartbeat visibility, and task dispatch in one place.</p>
+      </div>
+      <div class="rounded-2xl border border-cyan-400/20 bg-slate-900/70 px-4 py-3 shadow-glow backdrop-blur">
+        <p class="text-xs uppercase tracking-[0.25em] text-slate-400">Realtime Status</p>
+        <div class="mt-1 flex items-center gap-2 text-lg font-medium">
+          <span id="statusDot" class="h-3 w-3 rounded-full bg-emerald-400 shadow-[0_0_20px_rgba(74,222,128,.8)]"></span>
+          <span id="statusText">Polling controller…</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="mt-8 grid gap-4 md:grid-cols-4">
+      <div class="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-glow backdrop-blur">
+        <p class="text-sm text-slate-400">Connected Agents</p>
+        <p id="connectedCount" class="mt-2 text-3xl font-semibold">0</p>
+      </div>
+      <div class="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-glow backdrop-blur">
+        <p class="text-sm text-slate-400">Total Agents</p>
+        <p id="totalCount" class="mt-2 text-3xl font-semibold">0</p>
+      </div>
+      <div class="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-glow backdrop-blur">
+        <p class="text-sm text-slate-400">Last Refresh</p>
+        <p id="lastRefresh" class="mt-2 text-lg font-medium">—</p>
+      </div>
+      <div class="rounded-2xl border border-white/10 bg-white/5 p-5 shadow-glow backdrop-blur">
+        <p class="text-sm text-slate-400">Controller</p>
+        <p class="mt-2 text-lg font-medium">http://localhost:3000</p>
+      </div>
+    </div>
+
+    <div class="mt-8 grid gap-6 xl:grid-cols-[1.5fr_1fr]">
+      <section class="rounded-3xl border border-white/10 bg-slate-900/70 p-6 shadow-glow backdrop-blur">
+        <div class="flex items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-semibold">Agents</h2>
+            <p class="text-sm text-slate-400">Live agent health, metrics, and last task result.</p>
+          </div>
+          <button onclick="loadState()" class="rounded-full border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-sm font-medium text-cyan-200 transition hover:bg-cyan-400/20">Refresh</button>
+        </div>
+        <div id="agentsGrid" class="mt-6 grid gap-4 lg:grid-cols-2"></div>
+      </section>
+
+      <section class="space-y-6">
+        <div class="rounded-3xl border border-white/10 bg-slate-900/70 p-6 shadow-glow backdrop-blur">
+          <h2 class="text-2xl font-semibold">Dispatch Task</h2>
+          <p class="mt-1 text-sm text-slate-400">Send a shell command to any connected agent.</p>
+          <form id="taskForm" class="mt-5 space-y-4">
+            <label class="block">
+              <span class="text-sm text-slate-300">Agent</span>
+              <select id="agentSelect" class="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-3 outline-none ring-0 focus:border-cyan-400/60"></select>
+            </label>
+            <label class="block">
+              <span class="text-sm text-slate-300">Task ID</span>
+              <input id="taskId" placeholder="optional" class="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-3 outline-none focus:border-cyan-400/60" />
+            </label>
+            <label class="block">
+              <span class="text-sm text-slate-300">Command</span>
+              <textarea id="command" rows="4" placeholder="echo hello from nexus" class="mt-2 w-full rounded-2xl border border-white/10 bg-slate-950/70 px-4 py-3 outline-none focus:border-cyan-400/60"></textarea>
+            </label>
+            <button type="submit" class="w-full rounded-2xl bg-cyan-400 px-4 py-3 font-semibold text-slate-950 transition hover:bg-cyan-300">Dispatch</button>
+          </form>
+          <p id="taskStatus" class="mt-4 text-sm text-slate-400"></p>
+        </div>
+
+        <div class="rounded-3xl border border-white/10 bg-slate-900/70 p-6 shadow-glow backdrop-blur">
+          <h2 class="text-2xl font-semibold">Notes</h2>
+          <ul class="mt-4 space-y-3 text-sm text-slate-300">
+            <li class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">Heartbeat and metrics are flowing over the shared protocol.</li>
+            <li class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">Task results appear here after execution completes.</li>
+            <li class="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">Keep the controller on <span class="text-cyan-300">:3000</span> and the websocket gateway on <span class="text-cyan-300">:9090</span>.</li>
+          </ul>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const stateUrl = '/api/state'
+    const taskUrl = '/api/tasks'
+
+    const fmt = (ts) => ts ? new Date(ts * 1000).toLocaleString() : '—'
+
+    function escapeHtml(value) {
+      return String(value)
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#39;')
+    }
+
+    function agentCard(agent) {
+      const metrics = agent.metrics
+      const task = agent.last_task_result
+      const status = agent.connected ? 'Connected' : 'Disconnected'
+      const statusClass = agent.connected ? 'bg-emerald-400' : 'bg-slate-500'
+      return `
+        <article class="rounded-3xl border border-white/10 bg-slate-950/60 p-5 shadow-glow">
+          <div class="flex items-start justify-between gap-4">
+            <div>
+              <h3 class="text-lg font-semibold">${agent.agent_id}</h3>
+              <p class="mt-1 text-sm text-slate-400">${status} • last seen ${fmt(agent.last_seen)}</p>
+            </div>
+            <span class="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs text-slate-200">
+              <span class="h-2.5 w-2.5 rounded-full ${statusClass}"></span>${status}
+            </span>
+          </div>
+          <div class="mt-4 grid grid-cols-2 gap-3 text-sm">
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-3">
+              <p class="text-slate-400">Heartbeat</p>
+              <p class="mt-1 font-medium">${fmt(agent.last_heartbeat)}</p>
+            </div>
+            <div class="rounded-2xl border border-white/10 bg-white/5 p-3">
+              <p class="text-slate-400">Connected</p>
+              <p class="mt-1 font-medium">${fmt(agent.connected_at)}</p>
+            </div>
+          </div>
+          <div class="mt-3 rounded-2xl border border-cyan-400/15 bg-cyan-400/5 p-4">
+            <p class="text-xs uppercase tracking-[0.25em] text-cyan-200/70">Metrics</p>
+            ${metrics ? `
+              <div class="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div><p class="text-slate-400">CPU</p><p class="text-xl font-semibold">${metrics.cpu_usage.toFixed(2)}%</p></div>
+                <div><p class="text-slate-400">RAM</p><p class="text-xl font-semibold">${metrics.ram_usage.toFixed(2)}%</p></div>
+              </div>
+              <div class="mt-3">
+                <canvas id="spark-${agent.agent_id}" width="240" height="48"></canvas>
+              </div>` : '<p class="mt-3 text-sm text-slate-400">No metrics received yet.</p>'}
+          </div>
+          <div class="mt-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm">
+            <p class="text-xs uppercase tracking-[0.25em] text-slate-400">Latest Task Result</p>
+            ${task ? `
+              <p class="mt-2 font-medium">${task.task_id} • ${task.status} • exit ${task.exit_code}</p>
+              ${task.stdout ? `<pre class="mt-2 overflow-auto whitespace-pre-wrap rounded-xl bg-slate-950/70 p-3 text-xs text-emerald-200">${escapeHtml(task.stdout)}</pre>` : ''}
+              ${task.stderr ? `<pre class="mt-2 overflow-auto whitespace-pre-wrap rounded-xl bg-slate-950/70 p-3 text-xs text-rose-200">${escapeHtml(task.stderr)}</pre>` : ''}
+              ${task.error ? `<p class="mt-2 text-rose-300">${escapeHtml(task.error)}</p>` : ''}` : '<p class="mt-2 text-slate-400">No task results yet.</p>'}
+          </div>
+        </article>`
+    }
+
+    function updateAgentSelect(agents) {
+      const select = document.getElementById('agentSelect')
+      select.innerHTML = ''
+      if (!agents.length) {
+        select.innerHTML = '<option value="">No agents connected</option>'
+        return
+      }
+      for (const agent of agents) {
+        const option = document.createElement('option')
+        option.value = agent.agent_id
+        option.textContent = `${agent.agent_id} (${agent.connected ? 'online' : 'offline'})`
+        select.appendChild(option)
+      }
+    }
+
+    async function loadState() {
+      try {
+        const res = await fetch(stateUrl)
+        const data = await res.json()
+        document.getElementById('connectedCount').textContent = data.connected_agents
+        document.getElementById('totalCount').textContent = data.agents.length
+        document.getElementById('lastRefresh').textContent = new Date(data.generated_at * 1000).toLocaleTimeString()
+        document.getElementById('statusText').textContent = 'Live'
+        document.getElementById('statusDot').className = 'h-3 w-3 rounded-full bg-emerald-400 shadow-[0_0_20px_rgba(74,222,128,.8)]'
+        document.getElementById('agentsGrid').innerHTML = data.agents.length
+          ? data.agents.map(agentCard).join('')
+          : '<div class="rounded-3xl border border-dashed border-white/15 bg-white/5 p-8 text-center text-slate-400">No agents connected yet. Start one and watch the magic happen.</div>'
+        updateAgentSelect(data.agents)
+        // draw sparklines for agents
+        for (const a of data.agents) {
+          (async () => {
+            try {
+              const histRes = await fetch(`/api/metrics_history?agent_id=${encodeURIComponent(a.agent_id)}`)
+              if (!histRes.ok) return
+              const hist = await histRes.json()
+              const times = hist.times || []
+              const metrics = (hist.metrics || []).map(m => m.cpu_usage)
+              const canvas = document.getElementById(`spark-${a.agent_id}`)
+              if (canvas && metrics.length) drawSparkline(canvas, metrics)
+            } catch (e) { /* ignore */ }
+          })()
+        }
+      } catch (err) {
+        document.getElementById('statusText').textContent = 'Offline'
+        document.getElementById('statusDot').className = 'h-3 w-3 rounded-full bg-rose-400 shadow-[0_0_20px_rgba(248,113,113,.8)]'
+      }
+    }
+
+    document.getElementById('taskForm').addEventListener('submit', async (event) => {
+      event.preventDefault()
+      const agent_id = document.getElementById('agentSelect').value
+      const task_id = document.getElementById('taskId').value.trim()
+      const command = document.getElementById('command').value.trim()
+      const status = document.getElementById('taskStatus')
+      status.textContent = 'Dispatching task…'
+
+      try {
+        const res = await fetch(taskUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ agent_id, task_id, command })
+        })
+        if (!res.ok) {
+          throw new Error(await res.text())
+        }
+        const data = await res.json()
+        status.textContent = `Task ${data.payload.task_id} sent to ${data.agent_id}`
+        document.getElementById('taskId').value = ''
+      } catch (err) {
+        status.textContent = `Task dispatch failed: ${err.message}`
+      }
+    })
+
+    loadState()
+    setInterval(loadState, 5000)
+
+    // draw a minimal sparkline into a canvas
+    function drawSparkline(canvas, values) {
+      const ctx = canvas.getContext('2d')
+      const w = canvas.width
+      const h = canvas.height
+      ctx.clearRect(0, 0, w, h)
+      const max = Math.max(...values)
+      const min = Math.min(...values)
+      const range = Math.max(1e-6, max - min)
+      ctx.beginPath()
+      ctx.strokeStyle = 'rgba(14,116,144,0.95)'
+      ctx.lineWidth = 2
+      for (let i = 0; i < values.length; i++) {
+        const x = (i / (values.length - 1 || 1)) * w
+        const y = h - ((values[i] - min) / range) * h
+        if (i === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      }
+      ctx.stroke()
+      // fill gradient
+      const g = ctx.createLinearGradient(0, 0, 0, h)
+      g.addColorStop(0, 'rgba(6,182,212,0.12)')
+      g.addColorStop(1, 'rgba(6,182,212,0)')
+      ctx.lineTo(w, h)
+      ctx.lineTo(0, h)
+      ctx.closePath()
+      ctx.fillStyle = g
+      ctx.fill()
+    }
+  </script>
+</body>
+</html>

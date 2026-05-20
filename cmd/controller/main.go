@@ -3,6 +3,7 @@ package main
 import (
 	"net/http"
 
+	controllerui "cyberforce-nexus/internal/controller"
 	ws "cyberforce-nexus/internal/websocket"
 
 	"github.com/go-chi/chi/v5"
@@ -25,9 +26,9 @@ func main() {
 	// start controller HTTP server on :3000
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
-	r.Get("/", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte("welcome"))
-	})
+	r.Get("/", controllerui.DashboardPage)
+	r.Get("/api/state", controllerui.StateHandler)
+	r.Post("/api/tasks", controllerui.TaskHandler)
 	log.Print("controller http listening on :3000")
 	http.ListenAndServe(":3000", r)
 }

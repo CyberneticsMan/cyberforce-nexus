@@ -15,9 +15,9 @@ func main() {
 	zerolog.TimeFieldFormat = zerolog.TimeFormatUnix
 	log.Print("Starting controller")
 
-	// start websocket server on :8080
+	// start websocket server on :9090
 	go func() {
-		if err := ws.StartServer(":8080", "/ws"); err != nil {
+		if err := ws.StartServer(":9090", "/ws"); err != nil {
 			log.Error().Err(err).Msg("websocket server exited")
 		}
 	}()

@@ -5,9 +5,10 @@ import "time"
 type MessageType string
 
 const (
-	MessageHeartbeat MessageType = "heartbeat"
-	MessageMetrics   MessageType = "metrics"
-	MessageTask      MessageType = "task"
+	MessageHeartbeat  MessageType = "heartbeat"
+	MessageMetrics    MessageType = "metrics"
+	MessageTask       MessageType = "task"
+	MessageTaskResult MessageType = "task_result"
 )
 
 type Message struct {
@@ -31,6 +32,15 @@ type TaskPayload struct {
 	Command string `json:"command"`
 }
 
+type TaskResultPayload struct {
+	TaskID   string `json:"task_id"`
+	Status   string `json:"status"`
+	ExitCode int    `json:"exit_code"`
+	Stdout   string `json:"stdout"`
+	Stderr   string `json:"stderr"`
+	Error    string `json:"error,omitempty"`
+}
+
 func NewMetricsMessage(agentID string, cpuUsage, ramUsage float64) Message {
 	return Message{
 		Type:      MessageMetrics,
@@ -50,6 +60,34 @@ func NewHeartbeatMessage(agentID, status string) Message {
 		Timestamp: time.Now().Unix(),
 		Payload: HeartbeatPayload{
 			Status: status,
+		},
+	}
+}
+
+func NewTaskMessage(agentID, taskID, command string) Message {
+	return Message{
+		Type:      MessageTask,
+		AgentID:   agentID,
+		Timestamp: time.Now().Unix(),
+		Payload: TaskPayload{
+			TaskID:  taskID,
+			Command: command,
+		},
+	}
+}
+
+func NewTaskResultMessage(agentID, taskID, status string, exitCode int, stdout, stderr, taskErr string) Message {
+	return Message{
+		Type:      MessageTaskResult,
+		AgentID:   agentID,
+		Timestamp: time.Now().Unix(),
+		Payload: TaskResultPayload{
+			TaskID:   taskID,
+			Status:   status,
+			ExitCode: exitCode,
+			Stdout:   stdout,
+			Stderr:   stderr,
+			Error:    taskErr,
 		},
 	}
 }

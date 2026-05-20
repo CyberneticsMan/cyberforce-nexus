@@ -1,4 +1,11 @@
-from logging_config import setup_logging, get_logger
+from pathlib import Path
+import sys
+
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from shared.logging_config import setup_logging, get_logger
 
 logger = get_logger(__name__)
 
@@ -6,7 +13,7 @@ logger = get_logger(__name__)
 def run_agent():
     logger.info("Starting WebSocket agent...")
     # The actual agent code is in ws_client.py
-    import ws_client
+    from agents import ws_client
 
 
 def main():

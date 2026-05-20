@@ -29,6 +29,9 @@ func main() {
 	r.Get("/", controllerui.DashboardPage)
 	r.Get("/api/state", controllerui.StateHandler)
 	r.Post("/api/tasks", controllerui.TaskHandler)
+	r.Get("/api/metrics_history", controllerui.MetricsHistoryHandler)
+	r.Get("/api/task_history", controllerui.TaskHistoryHandler)
+	r.Get("/static/*", controllerui.StaticHandler)
 	log.Print("controller http listening on :3000")
 	http.ListenAndServe(":3000", r)
 }

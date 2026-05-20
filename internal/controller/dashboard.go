@@ -11,7 +11,7 @@ import (
 	ws "cyberforce-nexus/internal/websocket"
 )
 
-//go:embed dashboard.html
+//go:embed dashboard.html tailwind-full.css tailwind.js
 var dashboardFS embed.FS
 
 var dashboardTemplate = template.Must(template.ParseFS(dashboardFS, "dashboard.html"))
@@ -138,4 +138,31 @@ func RenderDashboard() string {
 	var buf bytes.Buffer
 	_ = dashboardTemplate.Execute(&buf, nil)
 	return buf.String()
+}
+
+func StaticHandler(w http.ResponseWriter, r *http.Request) {
+	filename := r.URL.Path[len("/static/"):]
+	if filename == "tailwind.css" {
+		w.Header().Set("Content-Type", "text/css")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		data, err := dashboardFS.ReadFile("tailwind-full.css")
+		if err != nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		w.Write(data)
+		return
+	}
+	if filename == "tailwind.js" {
+		w.Header().Set("Content-Type", "application/javascript")
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		data, err := dashboardFS.ReadFile("tailwind.js")
+		if err != nil {
+			http.Error(w, "not found", http.StatusNotFound)
+			return
+		}
+		w.Write(data)
+		return
+	}
+	http.Error(w, "not found", http.StatusNotFound)
 }
